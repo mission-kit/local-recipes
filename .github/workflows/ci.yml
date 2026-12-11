@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Recipe and measurement checks
+        run: bash tests/run.sh
+
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Hygiene scan (secrets, e-mails, IPs, personal paths)
+        run: bash scripts/hygiene-scan.sh
+      - name: Shell scripts parse with the shell their shebang names
+        run: |
+          for f in scripts/*.sh tests/run.sh; do
+            case "$(head -n 1 "$f")" in
+              *bash*) bash -n "$f" ;;
+              '#!/bin/sh'*) sh -n "$f" ;;
+            esac
+          done
