@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# run.sh: checks the catalog files and guides this repo ships. No network, no model, no omarchy
-# install.
+# run.sh: checks the catalog files, guides and scripts this repo ships. No network beyond loopback, no
+# model, no omarchy install.
 #
 #   1. every recipes/*.toml and measurements/*.toml parses as TOML
 #   2. every recipe declares at least one [[hardware]] whose `measured` file exists
 #   3. every measurement's `recipe` field matches the recipe file it belongs to
 #   4. every folder in guides/ has README.md and AGENTS.md, linked from the root README.md and AGENTS.md
 #   5. every relative link in a Markdown file points at a file or folder that exists in the repo
+#   6. the image command passes its selftest, and the image scripts their tests (these need Pillow
+#      and numpy; without them they are skipped, except in CI)
 #
 # Exit status: 0 clean, 1 findings.
 set -uo pipefail
@@ -94,3 +96,18 @@ if failures:
 print(f"catalog check: clean ({len(recipe_ids)} recipe(s), {len(measurements)} measurement(s))")
 print(f"guide check: clean ({len(guides)} guide(s), {len(documents)} Markdown file(s))")
 PY
+catalog=$?
+
+# Image recipe: the command against stand-ins, then the scripts on synthetic images.
+images=0
+python3 -B "$ROOT/guides/images/local_image.py" selftest 2>/dev/null || images=1
+if python3 -c 'import numpy, PIL' 2>/dev/null; then
+  python3 -B "$ROOT/tests/test_image_scripts.py" || images=1
+elif [ -n "${CI:-}" ]; then
+  echo "image scripts: Pillow and numpy are missing in CI" >&2
+  images=1
+else
+  echo "image scripts: skipped, Pillow and numpy are not installed"
+fi
+
+[ "$catalog" -eq 0 ] && [ "$images" -eq 0 ]
