@@ -8,6 +8,7 @@ the recipe here, then follow only that recipe's guide. You do not need to read t
 | The operator wants | Follow |
 |--------------------|--------|
 | A local model for coding or chat, or mentions a context window | [guides/coding-model/AGENTS.md](guides/coding-model/AGENTS.md) |
+| To make or edit images | [guides/images/AGENTS.md](guides/images/AGENTS.md) |
 
 If the request already names one of these, go straight to its guide. Otherwise ask which one, and
 wait for the answer.

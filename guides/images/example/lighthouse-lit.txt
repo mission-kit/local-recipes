@@ -1,0 +1,1 @@
+Keep image 1 exactly as it is: same lighthouse, same size, same position, same view, same flat solid bright blue background. Change only the lamp room at the top: the lamp is now switched on, warm yellow light inside the glass. The light stays inside the glass, no glow on the background. No text, no letters.

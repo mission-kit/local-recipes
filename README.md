@@ -10,6 +10,7 @@ what it does, how much memory it needs, how to install it and what was measured.
 | Recipe | What it does | Memory (RAM peak) | Tested on |
 |--------|--------------|-------------------|-----------|
 | [Coding model](guides/coding-model/README.md) | Serves Qwen4 35B-A3B abliterated to your coding agent | 46 to 51 GiB, by context window | Ryzen AI Max+ 395, 64 GB |
+| [Local images](guides/images/README.md) | Makes and edits images, with a person approving each one | 12 GiB (catalog value) | Ryzen AI Max+ 395, 64 GB |
 
 `omarchy models` checks free memory before it starts a model, so two large ones may not fit together.
 
