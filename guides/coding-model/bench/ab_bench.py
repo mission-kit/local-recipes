@@ -243,8 +243,20 @@ def wait_slots(args, expected_s):
     time.sleep(max(1, wake - now))
 
 
+def past_deadline(args, expected_s):
+  """True when a run of expected_s seconds started now would end after --deadline (HH:MM today)."""
+  if not args.deadline:
+    return False
+  hour, minute = (int(x) for x in args.deadline.split(":"))
+  lt = time.localtime()
+  limit = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, hour, minute, 0, 0, 0, -1))
+  return time.time() + expected_s > limit
+
+
 def one_run(args, key, prompts, label, recipe, run_index, unit, requests_f, runs_f, expected_s):
   wait_slots(args, expected_s)
+  if past_deadline(args, expected_s):
+    raise SystemExit(f"stopping: a {int(expected_s)}s run would end after --deadline {args.deadline}; the pass is incomplete")
   container = CONTAINER.format(recipe)
   server = server_flags(unit["server"], args.speculative)
   for flag, val in (o.split("=", 1) for l, o in (x.split(":", 1) for x in args.set) if l == label):
@@ -330,7 +342,10 @@ def main():
   parser.add_argument("--avoid-slot", action="append", default=[], metavar="MINUTE/PERIOD",
                       help="a scheduled job starts at MINUTE of every PERIOD minutes (5/10); no run overlaps it")
   parser.add_argument("--expected-run-s", type=float, default=300, help="first run's expected length, for --avoid-slot")
+  parser.add_argument("--deadline", metavar="HH:MM", help="start no run that would end after this time today")
   args = parser.parse_args()
+  if args.deadline and not re.match(r"^\d{1,2}:\d{2}$", args.deadline):
+    raise SystemExit("--deadline takes HH:MM")
   if any(not re.match(r"^\d+/\d+$", x) for x in args.avoid_slot):
     raise SystemExit("--avoid-slot takes MINUTE/PERIOD, e.g. 5/10")
   args.tag = args.tag or args.speculative or "recipe"
