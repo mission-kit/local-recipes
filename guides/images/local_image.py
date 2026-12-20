@@ -115,6 +115,13 @@ def running(entry: dict) -> bool:
     return entry.get("unit") == "active"
 
 
+def no_memory(model: str, entries: dict) -> Failure:
+    others = ", ".join(m for m in entries if running(entries[m])) or "none"
+    return Failure(3, f"not enough memory: {model} needs {peak_gib(model):g} GiB plus a floor of "
+                      f"{FLOOR_GIB:g}, {available_gib():.1f} available. Running models: {others}. "
+                      "Nothing was stopped")
+
+
 def invocation(model: str) -> str:
     """Identity of this start of the unit. Empty when it cannot be read."""
     try:
@@ -202,10 +209,7 @@ def choose(entries: dict, with_refs: bool, wanted: str | None = None) -> str:
     for model in usable:
         if missing_gib(model) <= 0:
             return model
-    others = ", ".join(m for m in entries if running(entries[m])) or "none"
-    raise Failure(3, f"not enough memory: {usable[0]} needs {peak_gib(usable[0]):g} GiB plus a floor of "
-                     f"{FLOOR_GIB:g}, {available_gib():.1f} available. Running models: {others}. "
-                     "Nothing was stopped")
+    raise no_memory(usable[0], entries)
 
 
 def base_url(entry: dict) -> str:
@@ -346,8 +350,11 @@ def generate(a: argparse.Namespace) -> dict:
             # gives no sign that it took effect, so a model that went away is started once more.
             with held(model):
                 for last_try in (False, True):
-                    entry = models().get(model, {})
+                    entries = models()
+                    entry = entries.get(model, {})
                     if not running(entry):
+                        if missing_gib(model) > 0:  # it was running when chosen and is gone now
+                            raise no_memory(model, entries)
                         started_here = True
                         entry = start_model(model)
                     t = time.monotonic()
@@ -539,6 +546,9 @@ def selftest() -> int:
         reply["vanish"] = True
         check("a model stopped by someone else mid-way is started once more",
               run()[0] == 0 and actions() == ["start", "stop"])
+        setup(5, up=(flux,))
+        reply["vanish"] = True
+        check("it is not started again without memory for it", run()[0] == 3 and actions() == [])
         setup(50, no_inv=True)
         with contextlib.redirect_stderr(io.StringIO()) as err:
             run(keep=True)
