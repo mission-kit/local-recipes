@@ -42,7 +42,7 @@ guides/images/local_image.py generate --prompt-file edit.txt --ref work/lighthou
 - The command starts the model, makes the image and stops the model, if it was the one that started it.
   In a batch, pass `--keep` in every call but the last. If a batch breaks halfway, run `stop`.
 - Call the references `image 1`, `image 2` in the prompt, in the order of the `--ref` options.
-- The same prompt, size, seed and references are meant to give the same image. Next to each PNG there is
+- The same prompt, size and seed gave the same file, byte for byte, when repeated on the test machine. Next to each PNG there is
   a `.json` with the prompt, seed, model, time and sha256.
 - Keep drafts outside the product's repository. Only an approved image goes in.
 
@@ -74,7 +74,7 @@ time of the request without the model's start. Other machines were not tested wi
 
 | Work | Time | Images |
 |------|------|--------|
-| New image, no reference | 12.4 to 16.1 s | 4 |
+| New image, no reference | 12.4 to 17.0 s | 5 |
 | Edit, 1 reference | 27.8 s (median) | 64 |
 | Edit, 2 references | 53.2 s (median) | 18 |
 
