@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # hygiene-scan.sh [DIR]: fails when the tree holds something a public repo must not ship.
 #
-# Rules (text files only, .git skipped):
+# Rules (text files only, .git skipped, also as the file a worktree has):
 #   secret   Anthropic/GitHub/GitLab/Slack/AWS token shapes and private key headers
 #   email    e-mail addresses, except example.com/.org/.net and noreply addresses
 #   ipv4     IPv4 addresses, except 127.0.0.1, 0.0.0.0, the documentation ranges 192.0.2.0/24,
@@ -28,7 +28,7 @@ report() { # rule, then "path:line:match" lines on stdin, filtered by an optiona
 }
 
 scan() { # rule, extended regex, optional allow regex
-  report "$1" "${3:-}" < <(grep -rnIoE --exclude-dir=.git -e "$2" "$ROOT" 2>/dev/null)
+  report "$1" "${3:-}" < <(grep -rnIoE --exclude-dir=.git --exclude=.git -e "$2" "$ROOT" 2>/dev/null)
 }
 
 scan secret 'sk-ant-[A-Za-z0-9_-]{20,}|(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|-----BEGIN[A-Z ]*PRIVATE KEY'
@@ -49,7 +49,7 @@ if [ -n "${HYGIENE_DENYLIST:-}" ]; then
   trap 'rm -f "$terms"' EXIT
   grep -v '^[[:space:]]*$' "$HYGIENE_DENYLIST" > "$terms" || true
   if [ -s "$terms" ]; then
-    report deny < <(grep -rnIiF --exclude-dir=.git -f "$terms" "$ROOT" 2>/dev/null)
+    report deny < <(grep -rnIiF --exclude-dir=.git --exclude=.git -f "$terms" "$ROOT" 2>/dev/null)
   fi
 fi
 
