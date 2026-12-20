@@ -33,6 +33,9 @@ def load(dirs):
 
 
 def value(req, key, where):
+  # Prefill speed only means something when no prompt token came from the cache.
+  if key in ("prefill_tok_s", "ttft_s") and ((req.get("server") or {}).get("cached_tokens") or 0) > 0:
+    return None
   if where == "derived":
     server = req.get("server") or {}
     return round(server["draft_accepted"] / server["draft_rounds"], 2) if server.get("draft_rounds") else None
@@ -55,13 +58,22 @@ def fmt(s):
 
 def main(dirs):
   requests, runs = load(dirs)
-  measured = [r for r in requests if not r.get("discarded")]
+  measured = [r for r in requests if not r.get("discarded") and r.get("valid", True)]
+  invalid_runs = [r for r in runs if not r.get("valid", True)]
+  cached = sum(1 for r in measured if ((r.get("server") or {}).get("cached_tokens") or 0) > 0)
+  expected_n = {}
+  for r in runs:
+    if not r.get("discarded") and r.get("valid", True):
+      key = (r.get("tag", r["speculative"]), r["label"])
+      expected_n[key] = expected_n.get(key, 0) + 1
   recipes = {r["label"]: r["recipe"] for r in measured}
   by_prompt = defaultdict(list)
   for r in measured:
     by_prompt[(r.get("tag", r["speculative"]), r["category"], r["prompt_id"], r["label"])].append(r)
-  summary = {"recipes": recipes, "per_prompt": [], "per_category": [], "runs": runs}
+  summary = {"recipes": recipes, "per_prompt": [], "per_category": [], "runs": runs, "cached_requests": cached}
   for (spec, cat, pid, label), rows in sorted(by_prompt.items()):
+    if len(rows) != expected_n.get((spec, label)):
+      sys.exit(f"{spec} {label} {pid}: {len(rows)} values for {expected_n.get((spec, label))} valid runs")
     entry = {"speculative": spec, "category": cat, "prompt_id": pid, "label": label,
              "distinct_outputs": len({r["output_sha256"] for r in rows})}
     for key, _, where in METRICS:
@@ -81,7 +93,9 @@ def main(dirs):
     summary["per_category"].append({"speculative": spec, "category": cat, "label": label,
                                     **{k: stats(v) for k, v in per_key.items()}})
 
-  lines = [f"A = `{recipes.get('A')}`, B = `{recipes.get('B')}`. Mean ± sample SD over measured runs.", ""]
+  lines = [f"A = `{recipes.get('A')}`, B = `{recipes.get('B')}`. Mean ± sample SD over measured runs "
+           "(category rows: n = runs, each run's mean over the category's prompts). At temperature 0 a prompt's text "
+           "repeats run to run, so the SD is machine noise; the per-prompt table shows the spread across texts.", ""]
   for spec in sorted({e["speculative"] for e in summary["per_category"]}):
     lines += [f"### pass: {spec}", "",
               "| category | metric | A | B | B→A |", "|---|---|---|---|---|"]
@@ -111,9 +125,21 @@ def main(dirs):
   lines += ["### engine and flags", ""]
   for (recipe, spec), (image, args) in sorted(flags.items()):
     lines.append(f"- `{recipe}` ({spec}): `{image}` `{' '.join(args)}`")
-  issues = [r for r in runs if r.get("foreign_requests") or r.get("jobs_started_during_run")]
-  lines += ["", f"Runs: {len(runs)} ({sum(1 for r in runs if r.get('discarded'))} discarded warm-up). "
-            f"Runs with foreign requests or a scheduled job starting: {len(issues)}."]
+  issues = [r for r in runs if r.get("jobs_started_during_run")]
+  lines += ["", f"Runs: {len(runs)} ({sum(1 for r in runs if r.get('discarded'))} discarded warm-up, "
+            f"{len(invalid_runs)} invalid and left out). Runs with a scheduled job starting inside: {len(issues)}. "
+            f"Requests with cached prompt tokens (left out of prefill and first-token figures): {cached}."]
+  # Raw values without the model's text: one row per measured request.
+  import csv
+  with open(os.path.join(dirs[0], "raw.csv"), "w", newline="") as handle:
+    out = csv.writer(handle)
+    cols = ["tag", "label", "recipe", "run", "category", "prompt_id", "prompt_tokens", "completion_tokens", "ttft_s",
+            "prefill_tok_s", "decode_tok_s", "total_s", "output_sha256"]
+    scols = ["cached_tokens", "decode_tps", "prefill_tps", "draft_proposed", "draft_accepted", "draft_rounds", "acceptance_pct"]
+    out.writerow(cols + ["server_" + c for c in scols])
+    for r in sorted(measured, key=lambda r: (r.get("tag", r["speculative"]), r["run"], r["label"], r["prompt_id"])):
+      out.writerow([r.get("tag", r["speculative"]) if c == "tag" else r.get(c) for c in cols]
+                   + [(r.get("server") or {}).get(c) for c in scols])
   text = "\n".join(lines) + "\n"
   with open(os.path.join(dirs[0], "summary.md"), "w") as handle:
     handle.write(text)

@@ -206,10 +206,45 @@ def jobs_started(args, since):
   cmd = ["journalctl", "--user", "--since", f"@{int(since)}", "-o", "short-unix", "--no-pager"]
   for unit in args.guard_unit:
     cmd += ["-u", unit]
-  return [line[:120] for line in run(cmd).stdout.splitlines() if "Starting " in line or "Started " in line]
+  out = []
+  for line in run(cmd).stdout.splitlines():
+    if "Starting " in line or "Started " in line:
+      out.append(line.split(" ", 1)[0] + " " + line.split(": ", 1)[-1][:100])
+  return out
 
 
-def one_run(args, key, prompts, label, recipe, run_index, unit, requests_f, runs_f):
+def wait_slots(args, expected_s):
+  """Delay a run so that no --avoid-slot minute (e.g. 5/10: minute 5 of every 10) falls inside it."""
+  if not args.avoid_slot:
+    return
+  shortest = min(int(x.split("/")[1]) for x in args.avoid_slot) * 60
+  if expected_s + 150 > shortest:
+    log(f"WARNING: a {int(expected_s)}s run cannot fit between slots {args.avoid_slot}; starting anyway (recorded)")
+    return
+  while True:
+    now = time.time()
+    end = now + expected_s + 60
+    clash = None
+    for slot in args.avoid_slot:
+      minute, period = (int(x) for x in slot.split("/"))
+      lt = time.localtime(now)
+      t = now - lt.tm_sec - (lt.tm_min % period) * 60 + minute * 60  # this period's slot minute
+      if t > now:
+        t -= period * 60
+      while t < end:
+        if t + 60 > now:  # the slot minute [t, t + 60) overlaps [now, end)
+          clash = t if clash is None else min(clash, t)
+          break
+        t += period * 60
+    if clash is None:
+      return
+    wake = clash + 90
+    log(f"waiting {int(wake - now)}s: a scheduled job's minute falls inside the next run")
+    time.sleep(max(1, wake - now))
+
+
+def one_run(args, key, prompts, label, recipe, run_index, unit, requests_f, runs_f, expected_s):
+  wait_slots(args, expected_s)
   container = CONTAINER.format(recipe)
   server = server_flags(unit["server"], args.speculative)
   for flag, val in (o.split("=", 1) for l, o in (x.split(":", 1) for x in args.set) if l == label):
@@ -249,20 +284,27 @@ def one_run(args, key, prompts, label, recipe, run_index, unit, requests_f, runs
     finally:
       run(["podman", "rm", "-f", "-t", "10", container])
   foreign = len(lines) - len(sent)
+  problems = [f"{len(lines)} server lines for {len(sent)} requests"] if foreign else []
+  for index, (result, line) in enumerate(zip(sent, lines)):
+    if result is not None and (line.get("generated_tokens") != result["completion_tokens"]
+                               or line.get("prompt_tokens") != result["prompt_tokens"]):
+      problems.append(f"request {index}: client and server token counts differ")
+  valid = not problems
   for result, line in zip(sent, lines):
     if result is not None:
       result["server"] = line
+      result["valid"] = valid
       requests_f.write(json.dumps(result, ensure_ascii=False) + "\n")
   requests_f.flush()
   record = {"run": run_index, "discarded": run_index == 0, "label": label, "recipe": recipe, "tag": args.tag, "started": started, "ended": time.time(),
             "load_ready_s": load_s, "gufo_load_ms": int(load_line.group(1)) if load_line else None,
             "image": unit["image"], "server_args": server, "speculative": server[server.index("--speculative") + 1] if "--speculative" in server else "none",
             "warmup_requests": len(WARMUP), "measured_requests": len(prompts), "server_lines": len(lines),
-            "foreign_requests": foreign, "jobs_started_during_run": jobs_started(args, started), "min_available_gib": round((mem.low or 0) / 1048576, 1)}
+            "valid": valid, "problems": problems, "foreign_requests": foreign, "jobs_started_during_run": jobs_started(args, started), "min_available_gib": round((mem.low or 0) / 1048576, 1)}
   runs_f.write(json.dumps(record) + "\n")
   runs_f.flush()
-  if foreign:
-    log(f"WARNING: {foreign} request(s) on the server that the harness did not send")
+  if problems:
+    log(f"RUN INVALID: {problems}")
   return record
 
 
@@ -285,7 +327,12 @@ def main():
                            "its starts during a run are recorded")
   parser.add_argument("--guard-file", action="append", default=[], metavar="PATH",
                       help="a file whose presence means the host is not ready (stops)")
+  parser.add_argument("--avoid-slot", action="append", default=[], metavar="MINUTE/PERIOD",
+                      help="a scheduled job starts at MINUTE of every PERIOD minutes (5/10); no run overlaps it")
+  parser.add_argument("--expected-run-s", type=float, default=300, help="first run's expected length, for --avoid-slot")
   args = parser.parse_args()
+  if any(not re.match(r"^\d+/\d+$", x) for x in args.avoid_slot):
+    raise SystemExit("--avoid-slot takes MINUTE/PERIOD, e.g. 5/10")
   args.tag = args.tag or args.speculative or "recipe"
   if any(not re.match(r"^[AB]:--[\w-]+=", x) for x in args.set):
     raise SystemExit("--set takes A:--flag=value or B:--flag=value")
@@ -309,13 +356,18 @@ def main():
     raise SystemExit(f"stop the managed model first ({', '.join(running)}): one model fits at a time")
   if busy(args):
     raise SystemExit(f"host not ready: {busy(args)}")
+  if os.path.exists(os.path.join(args.out, "requests.jsonl")):
+    raise SystemExit(f"{args.out} already holds a pass: use a new --out")
   os.makedirs(args.out, exist_ok=True)
   with open(os.path.join(args.out, "requests.jsonl"), "a") as requests_f, \
        open(os.path.join(args.out, "runs.jsonl"), "a") as runs_f:
     first = 1 - args.warmup_runs
+    expected = {"A": args.expected_run_s, "B": args.expected_run_s}
     for index in range((args.runs + args.warmup_runs) * 2):
       label = "AB"[index % 2]
-      one_run(args, key, prompts, label, recipes[label], first + index // 2, units[label], requests_f, runs_f)
+      record = one_run(args, key, prompts, label, recipes[label], first + index // 2, units[label], requests_f, runs_f,
+                       expected[label])
+      expected[label] = record["ended"] - record["started"]
   log(f"done: {args.out}")
 
 
