@@ -13,7 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Recipe and measurement checks
+      - name: Pillow and numpy for the image scripts
+        run: python3 -m pip install --user --break-system-packages -r tests/requirements.txt
+      - name: Catalog, guide and image recipe checks
         run: bash tests/run.sh
 
   hygiene:
