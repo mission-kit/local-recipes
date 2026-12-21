@@ -1,0 +1,7 @@
+docs(coding-model): compare the decode speed of two Qwen4 recipes
+
+The benchmark ran Qwen4 35B-A3B against Claude-class hosted models for context only.
+Prefill was generated with llama.cpp and Gufo; the summary was written by the maintainer.
+A Claude Code user can install the guide by pasting the prompt from README.md.
+Co-Authored-By: Jane Maintainer <jane@example.com>
+Refs #2.
