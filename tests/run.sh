@@ -9,6 +9,8 @@
 #   5. every relative link in a Markdown file points at a file or folder that exists in the repo
 #   6. the image command passes its selftest, and the image scripts their tests (these need Pillow
 #      and numpy; without them they are skipped, except in CI)
+#   7. scripts/attribution-scan.sh flags every line of tests/fixtures/attribution/red.txt and passes
+#      green.txt, which names models and tools in running text
 #
 # Exit status: 0 clean, 1 findings.
 set -uo pipefail
@@ -110,4 +112,19 @@ else
   echo "image scripts: skipped, Pillow and numpy are not installed"
 fi
 
-[ "$catalog" -eq 0 ] && [ "$images" -eq 0 ]
+# Attribution scan: every line of the red fixture is agent attribution; the green one is not.
+attribution=0
+fixtures="$ROOT/tests/fixtures/attribution"
+red_lines=$(grep -c '' "$fixtures/red.txt")
+red_found=$(bash "$ROOT/scripts/attribution-scan.sh" "$fixtures/red.txt" 2>/dev/null | grep -c '\[attribution\]$')
+if [ "$red_found" -ne "$red_lines" ]; then
+  echo "attribution scan: flagged $red_found of $red_lines lines in red.txt" >&2
+  attribution=1
+fi
+if ! bash "$ROOT/scripts/attribution-scan.sh" "$fixtures/green.txt" >/dev/null; then
+  echo "attribution scan: green.txt should pass" >&2
+  attribution=1
+fi
+[ "$attribution" -eq 0 ] && echo "attribution scan: clean (red $red_found/$red_lines flagged, green passes)"
+
+[ "$catalog" -eq 0 ] && [ "$images" -eq 0 ] && [ "$attribution" -eq 0 ]
