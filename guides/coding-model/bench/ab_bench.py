@@ -324,8 +324,11 @@ def main():
   parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   parser.add_argument("--a", default="qwen4-35b-a3b-abliterated-gufo")
   parser.add_argument("--b", default="qwen4-35b-a3b-gufo")
-  parser.add_argument("--prompts", required=True, help="JSON list of {id, category, prompt} (prompt_file instead of prompt reads a file)")
-  parser.add_argument("--out", required=True)
+  parser.add_argument("--serve", choices=["A", "B"],
+                      help="only start that recipe's container on --port, wait until ready and exit "
+                           "(for build_prompts.py's tokenizer); remove it with podman rm -f bench-ab-<recipe>")
+  parser.add_argument("--prompts", help="JSON list of {id, category, prompt} (prompt_file instead of prompt reads a file)")
+  parser.add_argument("--out")
   parser.add_argument("--runs", type=int, default=5, help="measured runs per recipe")
   parser.add_argument("--warmup-runs", type=int, default=1, choices=[0, 1], help="discarded full runs per recipe first (run 0)")
   parser.add_argument("--speculative", choices=["mtp", "off"], help="override the recipes' --speculative (default: keep)")
@@ -352,6 +355,20 @@ def main():
   if any(not re.match(r"^[AB]:--[\w-]+=", x) for x in args.set):
     raise SystemExit("--set takes A:--flag=value or B:--flag=value")
 
+  if args.serve:
+    recipe = args.a if args.serve == "A" else args.b
+    unit = unit_args(recipe)
+    if run(["systemctl", "--user", "is-active", UNIT.format(recipe)]).stdout.strip() == "active":
+      raise SystemExit(f"stop the managed {recipe} first")
+    with open(KEY_FILE) as handle:
+      key = handle.read().strip()
+    started = run(podman_cmd(recipe, unit, unit["server"], args.port))
+    if started.returncode != 0:
+      raise SystemExit("podman run failed: " + started.stderr)
+    log(f"{CONTAINER.format(recipe)} ready on 127.0.0.1:{args.port} in {wait_ready(args.port, key, CONTAINER.format(recipe))}s")
+    return
+  if not args.prompts or not args.out:
+    raise SystemExit("--prompts and --out are required")
   base = os.path.dirname(os.path.abspath(args.prompts))
   with open(args.prompts) as handle:
     prompts = json.load(handle)
