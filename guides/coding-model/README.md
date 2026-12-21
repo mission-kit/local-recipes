@@ -71,7 +71,7 @@ machine:
 | long: decode               | 105.3 tok/s | 119.2 tok/s     |
 | edit: decode               | 279.1 tok/s | 213.3 tok/s     |
 
-Same machine, same method: the two models are equivalent within run-to-run noise.
+Same machine, same method: similar prefill; decode differs by prompt, cause not yet measured.
 
 ## Manual probe
 
