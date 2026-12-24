@@ -160,6 +160,16 @@ def server_lines(container):
   return lines, logs
 
 
+def cache_grant(logs):
+  """The RAM prompt cache Gufo asked for and was given at load, in bytes (None when it logged neither).
+
+  Gufo trims the cache, without failing, when the host has too little free memory at load."""
+  admission = re.search(r"event=ram_admission requested_bytes=(\d+).*?proposed_grant_bytes=(\d+)", logs)
+  if not admission:
+    return None, None
+  return int(admission.group(1)), int(admission.group(2))
+
+
 def num(value):
   for cast in (int, float):
     try:
@@ -169,6 +179,11 @@ def num(value):
   return value
 
 
+def available_gib():
+  with open("/proc/meminfo") as handle:
+    return next(int(l.split()[1]) for l in handle if l.startswith("MemAvailable")) / 1048576
+
+
 class MemSampler:
   def __init__(self):
     self.low, self.stop = None, threading.Event()
@@ -176,8 +191,7 @@ class MemSampler:
 
   def loop(self):
     while not self.stop.is_set():
-      with open("/proc/meminfo") as handle:
-        avail = next(int(l.split()[1]) for l in handle if l.startswith("MemAvailable"))
+      avail = available_gib()
       self.low = avail if self.low is None else min(self.low, avail)
       self.stop.wait(0.5)
 
@@ -194,9 +208,15 @@ ACTIVE = ("active", "activating", "deactivating", "reloading")
 
 
 def busy(args):
-  """Host jobs named with --guard-unit that are running, and --guard-file paths that exist."""
+  """What stops a run from starting: --guard-unit jobs that are running, --guard-file paths that
+  exist, and less free memory than --min-available-gib."""
   out = [u for u in args.guard_unit if run(["systemctl", "--user", "is-active", u]).stdout.strip() in ACTIVE]
-  return out + [f for f in args.guard_file if os.path.exists(os.path.expanduser(f))]
+  out += [f for f in args.guard_file if os.path.exists(os.path.expanduser(f))]
+  if args.min_available_gib:
+    free = available_gib()
+    if free < args.min_available_gib:
+      out.append(f"{free:.1f} GiB available, --min-available-gib asks for {args.min_available_gib:g}")
+  return out
 
 
 def jobs_started(args, since):
@@ -273,6 +293,7 @@ def one_run(args, key, prompts, label, recipe, run_index, unit, requests_f, runs
     raise SystemExit(f"refusing to start: {found}")
   cmd = podman_cmd(recipe, unit, server, args.port)
   started = time.time()
+  available_before = available_gib()
   with MemSampler() as mem:
     started_proc = run(cmd)
     if started_proc.returncode != 0:
@@ -308,11 +329,16 @@ def one_run(args, key, prompts, label, recipe, run_index, unit, requests_f, runs
       result["valid"] = valid
       requests_f.write(json.dumps(result, ensure_ascii=False) + "\n")
   requests_f.flush()
-  record = {"run": run_index, "discarded": run_index == 0, "label": label, "recipe": recipe, "tag": args.tag, "started": started, "ended": time.time(),
+  cache_requested, cache_granted = cache_grant(logs)
+  if cache_requested and cache_granted < cache_requested:
+    log(f"WARNING: Gufo trimmed the RAM cache to {cache_granted >> 20} of {cache_requested >> 20} MiB (recorded)")
+  record = {"run": run_index, "planned_runs": args.runs, "discarded": run_index == 0, "label": label, "recipe": recipe, "tag": args.tag, "started": started, "ended": time.time(),
             "load_ready_s": load_s, "gufo_load_ms": int(load_line.group(1)) if load_line else None,
             "image": unit["image"], "server_args": server, "speculative": server[server.index("--speculative") + 1] if "--speculative" in server else "none",
             "warmup_requests": len(WARMUP), "measured_requests": len(prompts), "server_lines": len(lines),
-            "valid": valid, "problems": problems, "foreign_requests": foreign, "jobs_started_during_run": jobs_started(args, started), "min_available_gib": round((mem.low or 0) / 1048576, 1)}
+            "valid": valid, "problems": problems, "foreign_requests": foreign, "jobs_started_during_run": jobs_started(args, started), "min_available_gib": round(mem.low or 0, 1),
+            "available_before_load_gib": round(available_before, 1),
+            "cache_requested_bytes": cache_requested, "cache_granted_bytes": cache_granted}
   runs_f.write(json.dumps(record) + "\n")
   runs_f.flush()
   if problems:
@@ -344,6 +370,8 @@ def main():
                       help="a file whose presence means the host is not ready (stops)")
   parser.add_argument("--avoid-slot", action="append", default=[], metavar="MINUTE/PERIOD",
                       help="a scheduled job starts at MINUTE of every PERIOD minutes (5/10); no run overlaps it")
+  parser.add_argument("--min-available-gib", type=float, metavar="GIB",
+                      help="free host memory (MemAvailable) needed before each load (waits up to 2 min, else stops)")
   parser.add_argument("--expected-run-s", type=float, default=300, help="first run's expected length, for --avoid-slot")
   parser.add_argument("--deadline", metavar="HH:MM", help="start no run that would end after this time today")
   args = parser.parse_args()

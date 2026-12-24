@@ -23,13 +23,37 @@ METRICS = [  # (key, label, where): client-side as upstream tools/bench, then Gu
 
 
 def load(dirs):
-  requests, runs = [], []
+  requests, runs, missing = [], [], []
   for d in dirs:
+    if not os.path.exists(os.path.join(d, "runs.jsonl")):
+      missing.append(d)
+      continue
     with open(os.path.join(d, "requests.jsonl")) as handle:
       requests += [json.loads(line) for line in handle if line.strip()]
     with open(os.path.join(d, "runs.jsonl")) as handle:
       runs += [json.loads(line) for line in handle if line.strip()]
-  return requests, runs
+  return requests, runs, missing
+
+
+def gaps(runs, missing):
+  """Why the data is not a full comparison: passes with no data or too few valid runs, and runs whose
+  RAM prompt cache Gufo trimmed at load, so the recipe did not run with the memory it asks for."""
+  out = [f"no data in {d}: that pass did not run" for d in missing]
+  valid, planned = defaultdict(int), {}
+  for r in runs:
+    tag = r.get("tag", r["speculative"])
+    if r.get("planned_runs"):
+      planned[tag] = r["planned_runs"]
+    if not r.get("discarded") and r.get("valid", True):
+      valid[(tag, r["label"])] += 1
+      asked, given = r.get("cache_requested_bytes"), r.get("cache_granted_bytes")
+      if asked and given < asked:
+        out.append(f"pass {tag}, run {r['run']} {r['label']}: RAM cache trimmed to {given >> 20} of {asked >> 20} MiB")
+  for tag, count in sorted(planned.items()):
+    for label in "AB":
+      if valid[(tag, label)] < count:
+        out.append(f"pass {tag}, {label}: {valid[(tag, label)]} of {count} measured runs")
+  return out
 
 
 def value(req, key, where):
@@ -57,7 +81,11 @@ def fmt(s):
 
 
 def main(dirs):
-  requests, runs = load(dirs)
+  requests, runs, missing = load(dirs)
+  if not runs:
+    sys.exit(f"no runs in {', '.join(dirs)}")
+  dirs = [d for d in dirs if d not in missing]
+  problems = gaps(runs, missing)
   measured = [r for r in requests if not r.get("discarded") and r.get("valid", True)]
   invalid_runs = [r for r in runs if not r.get("valid", True)]
   cached = sum(1 for r in measured if ((r.get("server") or {}).get("cached_tokens") or 0) > 0)
@@ -70,7 +98,8 @@ def main(dirs):
   by_prompt = defaultdict(list)
   for r in measured:
     by_prompt[(r.get("tag", r["speculative"]), r["category"], r["prompt_id"], r["label"])].append(r)
-  summary = {"recipes": recipes, "per_prompt": [], "per_category": [], "runs": runs, "cached_requests": cached}
+  summary = {"recipes": recipes, "per_prompt": [], "per_category": [], "runs": runs, "cached_requests": cached,
+             "gaps": problems}
   for (spec, cat, pid, label), rows in sorted(by_prompt.items()):
     if len(rows) != expected_n.get((spec, label)):
       sys.exit(f"{spec} {label} {pid}: {len(rows)} values for {expected_n.get((spec, label))} valid runs")
@@ -93,9 +122,17 @@ def main(dirs):
     summary["per_category"].append({"speculative": spec, "category": cat, "label": label,
                                     **{k: stats(v) for k, v in per_key.items()}})
 
+  varied = sorted({(e["speculative"], e["label"], e["prompt_id"]) for e in summary["per_prompt"] if e["distinct_outputs"] > 1})
+  if varied:
+    repeat = ("Some prompts did not get the same text in every run, so their SD also holds the change of text: "
+              + ", ".join(" ".join(v) for v in varied) + ".")
+  else:
+    repeat = "Every prompt got the same text in every run of a recipe, so the SD is machine noise."
   lines = [f"A = `{recipes.get('A')}`, B = `{recipes.get('B')}`. Mean ± sample SD over measured runs "
-           "(category rows: n = runs, each run's mean over the category's prompts). At temperature 0 a prompt's text "
-           "repeats run to run, so the SD is machine noise; the per-prompt table shows the spread across texts.", ""]
+           f"(category rows: n = runs, each run's mean over the category's prompts). {repeat} The per-prompt table "
+           "shows the spread across texts.", ""]
+  if problems:
+    lines = ["**NOT A FULL COMPARISON:**", "", *(f"- {p}" for p in problems), "", *lines]
   for spec in sorted({e["speculative"] for e in summary["per_category"]}):
     lines += [f"### pass: {spec}", "",
               "| category | metric | A | B | B→A |", "|---|---|---|---|---|"]
