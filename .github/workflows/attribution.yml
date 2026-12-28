@@ -1,0 +1,27 @@
+name: attribution
+
+# A pull request's body and every commit message in it must not credit a coding agent as author
+# (patterns: scripts/attribution-patterns.txt). Runs again when the body is edited.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  attribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: No agent attribution in the PR body or its commit messages
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
+          git log --format='--- commit %h%n%B' "$BASE_SHA..$HEAD_SHA" > "$RUNNER_TEMP/commit-messages.txt"
+          bash scripts/attribution-scan.sh "$RUNNER_TEMP/pr-body.txt" "$RUNNER_TEMP/commit-messages.txt"

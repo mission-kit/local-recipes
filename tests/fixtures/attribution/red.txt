@@ -1,0 +1,5 @@
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: example-session-id
+See https://claude.ai/code/session_EXAMPLE for the transcript.
+Co-authored-by: Copilot <copilot@users.noreply.github.com>

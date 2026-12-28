@@ -1,0 +1,86 @@
+{
+ "source": "https://github.com/mission-kit/local-recipes/issues/2#issuecomment-7897506778",
+ "long_rule": "Project Gutenberg plain text, header and footer removed; the first 31,500 tokens (model tokenizer), then the question on a new line",
+ "long_tokens": 31500,
+ "short": [
+  {
+   "id": "short-1",
+   "prompt": "Explain how a hash table handles collisions. Cover chaining and open addressing, with one example each."
+  },
+  {
+   "id": "short-2",
+   "prompt": "Write a 12-step checklist for moving a small web app from one Linux server to another."
+  },
+  {
+   "id": "short-3",
+   "prompt": "Summarise the causes of the French Revolution in about 300 words."
+  },
+  {
+   "id": "short-4",
+   "prompt": "Write a Python function that parses ISO 8601 dates without external libraries, with docstring and three example calls."
+  },
+  {
+   "id": "short-5",
+   "prompt": "Compare TCP and UDP as a table with eight rows, then give two use cases for each."
+  }
+ ],
+ "long": [
+  {
+   "id": "long-1",
+   "gutenberg": 1342,
+   "title": "Pride and Prejudice",
+   "question": "List every character introduced so far, with one line on each and how they relate to the Bennets."
+  },
+  {
+   "id": "long-2",
+   "gutenberg": 2701,
+   "title": "Moby Dick",
+   "question": "Summarise the chapters above in order, one sentence per chapter."
+  },
+  {
+   "id": "long-3",
+   "gutenberg": 84,
+   "title": "Frankenstein",
+   "question": "Quote three passages that show Victor's state of mind and explain each in two sentences."
+  },
+  {
+   "id": "long-4",
+   "gutenberg": 1661,
+   "title": "The Adventures of Sherlock Holmes",
+   "question": "For each case in the text, give the client, the problem and the solution."
+  },
+  {
+   "id": "long-5",
+   "gutenberg": 1404,
+   "title": "The Federalist Papers",
+   "question": "Outline the main argument of each paper above, as a numbered list."
+  }
+ ],
+ "edit": [
+  {
+   "id": "edit-1",
+   "language": "Python",
+   "prompt": "Add type hints and replace the loop with a comprehension. Return the full file.\n\n```python\ndef squares_of_evens(nums):\n    out = []\n    for n in nums:\n        if n % 2 == 0:\n            out.append(n * n)\n    return out\n```"
+  },
+  {
+   "id": "edit-2",
+   "language": "JavaScript",
+   "prompt": "Convert to async/await and add error handling that logs and rethrows. Return the full file.\n\n```js\nfunction loadUser(id) {\n  return fetch('/api/users/' + id)\n    .then(r => r.json())\n    .then(u => { u.loadedAt = Date.now(); return u; });\n}\n```"
+  },
+  {
+   "id": "edit-3",
+   "language": "Bash",
+   "prompt": "Make the script safe: quote variables, add set -euo pipefail, and exit with a message if the directory is missing. Return the full script.\n\n```bash\n#!/bin/bash\ndir=$1\nfor f in $dir/*.log; do\n  gzip $f\ndone\necho done\n```"
+  },
+  {
+   "id": "edit-4",
+   "language": "SQL",
+   "prompt": "Rewrite with a CTE and add the customer name from customers(id, name). Return the full query.\n\n```sql\nSELECT customer_id, SUM(total) AS spent\nFROM orders\nWHERE created_at >= '2026-01-01'\nGROUP BY customer_id\nHAVING SUM(total) > 1000;\n```"
+  },
+  {
+   "id": "edit-5",
+   "language": "Rust",
+   "prompt": "Replace unwrap with proper error handling using Result and the ? operator. Return the full file.\n\n```rust\nuse std::fs;\nfn main() {\n    let text = fs::read_to_string(\"config.txt\").unwrap();\n    let n: u32 = text.trim().parse().unwrap();\n    println!(\"{}\", n * 2);\n}\n```"
+  }
+ ]
+}

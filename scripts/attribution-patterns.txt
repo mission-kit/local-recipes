@@ -1,0 +1,5 @@
+^co-authored-by:.*<([^>]*@(anthropic\.com|cursor\.com|openai\.com|devin\.ai|cognition\.ai|ampcode\.com)|[^>]*copilot@users\.noreply\.github\.com)>
+^co-authored-by: *(claude code|claude (opus|sonnet|haiku|fable)|cursor( agent)?|cursoragent|github copilot|copilot|codex|chatgpt|openai codex|gemini( code assist)?|google-labs-jules|devin ai|devin-ai|aider|windsurf|cline|roo code|amp|kiro|openhands|goose)( |<|\[|$)
+^(claude|cursor|codex|copilot|devin|amp|agent)-session(-id|-url)?:
+https?://(www\.)?(claude\.ai/code/|cursor\.com/agents|chatgpt\.com/codex|app\.devin\.ai/sessions|ampcode\.com/threads|github\.com/copilot/agents)
+^[^[:alpha:]]*(co-)?(generated|made|created|written|authored|assisted) (with|by|using) \[?(claude( code)?|cursor|github copilot|copilot|codex|chatgpt|gemini|jules|devin|aider|windsurf|cline|roo code|amp|kiro|openhands|goose)( |\]|\)|:|,|\.|$)

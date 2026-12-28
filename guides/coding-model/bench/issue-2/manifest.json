@@ -1,0 +1,100 @@
+{
+ "spec": "https://github.com/mission-kit/local-recipes/issues/2#issuecomment-7897506778",
+ "prompts": [
+  {
+   "id": "short-1",
+   "sha256": "7195c945192e81322322044fed439e3ea839c5beff9490a999fd1ab4ee6776a0",
+   "prompt_tokens": 20
+  },
+  {
+   "id": "short-2",
+   "sha256": "5cdecd2eab6b33e03aefacceccf89921a9e66e9dfd9cc66e7d1f11f864b525a4",
+   "prompt_tokens": 20
+  },
+  {
+   "id": "short-3",
+   "sha256": "87916cae50391687fe87ddb2953a39854689a17fbecefdee20d6681cbd550d59",
+   "prompt_tokens": 17
+  },
+  {
+   "id": "short-4",
+   "sha256": "7b3b6043997704fdc07dd5015549f193c142afed9e2b51ad068db33f30b60c7d",
+   "prompt_tokens": 25
+  },
+  {
+   "id": "short-5",
+   "sha256": "f498ee10ebefa9cfffbec7db5fdb9136e50757e2c413f547522412fe50ef2aa0",
+   "prompt_tokens": 19
+  },
+  {
+   "id": "long-1",
+   "gutenberg": 1342,
+   "text_tokens_kept": 31500,
+   "text_tokens_total": 174831,
+   "text_chars_kept": 130880,
+   "sha256": "8f7680ff781ceb8f8acfef656ff96c10ccf3a0e7579392576a6f24eed3d1e1fe",
+   "prompt_tokens": 31522
+  },
+  {
+   "id": "long-2",
+   "gutenberg": 2701,
+   "text_tokens_kept": 31500,
+   "text_tokens_total": 311744,
+   "text_chars_kept": 119894,
+   "sha256": "8770a7f6834e5ec9f615f5f489ef64f71d4dc2d9cc7fe2d0887085676a12d638",
+   "prompt_tokens": 31514
+  },
+  {
+   "id": "long-3",
+   "gutenberg": 84,
+   "text_tokens_kept": 31500,
+   "text_tokens_total": 99076,
+   "text_chars_kept": 134384,
+   "sha256": "cf9a98db2307cf38d5342b52b2c2997c0b0b09a60f3ed43112aa4e72c00d651a",
+   "prompt_tokens": 31518
+  },
+  {
+   "id": "long-4",
+   "gutenberg": 1661,
+   "text_tokens_kept": 31500,
+   "text_tokens_total": 140442,
+   "text_chars_kept": 125844,
+   "sha256": "861e66949d5e936a3bb0374c3b5a0d1399e82f213665adc0827396366e1217ab",
+   "prompt_tokens": 31518
+  },
+  {
+   "id": "long-5",
+   "gutenberg": 1404,
+   "text_tokens_kept": 31500,
+   "text_tokens_total": 249650,
+   "text_chars_kept": 144046,
+   "sha256": "cd805f471f75e456416a2c8aa292235215c5dc483d034679d548bd0198ed9b49",
+   "prompt_tokens": 31515
+  },
+  {
+   "id": "edit-1",
+   "sha256": "16e0f582d57f6a89a77c71e9502ecc6b948bc68d76b0c069422090b383b11211",
+   "prompt_tokens": 64
+  },
+  {
+   "id": "edit-2",
+   "sha256": "35066ff0c5f2c415ed5c1a81d1e77b30cb568109311105eb7b408a2c33bc8452",
+   "prompt_tokens": 72
+  },
+  {
+   "id": "edit-3",
+   "sha256": "71b2d8f994c5346060835c42ef3dac3eea1540a882f68c58de0465d6ea2041d5",
+   "prompt_tokens": 65
+  },
+  {
+   "id": "edit-4",
+   "sha256": "73ae13748f2ec803679c7247cf87ef202f8f7e0fd1f5889587cdccc2a8c88e47",
+   "prompt_tokens": 75
+  },
+  {
+   "id": "edit-5",
+   "sha256": "1ae9daf70ac81a5c1e67c4859d9b1c7fea5f684d83058e2268bfe4a722f84a7a",
+   "prompt_tokens": 77
+  }
+ ]
+}
